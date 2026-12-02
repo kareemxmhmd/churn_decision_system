@@ -16,6 +16,30 @@ MODELS_DIR = ROOT / "models"
 MODEL_PATH = MODELS_DIR / "churn_pipeline.pkl"
 THRESHOLD_PATH = MODELS_DIR / "threshold.json"
 
+NUMERIC_COLS: list[str] = [
+    "Tenure",
+    "WarehouseToHome",
+    "NumberOfDeviceRegistered",
+    "SatisfactionScore",
+    "NumberOfAddress",
+    "DaySinceLastOrder",
+    "CashbackAmount",
+]
+
+CATEGORICAL_COLS: list[str] = [
+    "PreferedOrderCat",
+    "MaritalStatus",
+    "tenure_band",
+]
+
+BINARY_COLS: list[str] = [
+    "Complain",
+    "tenure_isna",
+    "warehouse_to_home_isna",
+    "complain_x_low_tenure",
+    "complain_x_single",
+]
+
 # Target and Experimentation
 TARGET = "Churn"
 F_BETA = 2.0  # Beta > 1 weights recall higher than precision during threshold tuning
