@@ -5,6 +5,12 @@ __pycache__/
 .ruff_cache/
 *.py[cod]
 
+# Data
+data/raw/*
+
+# ML Model
+artifacts/*
+
 # MLflow
 mlruns/
 mlartifacts/
