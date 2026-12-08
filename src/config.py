@@ -4,6 +4,7 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 RAW_DATA = PROJECT_ROOT / "data" / "raw" / "customer_churn.csv"
 ARTIFACTS_DIR = PROJECT_ROOT / "artifacts"
+MODEL = ARTIFACTS_DIR / "model.joblib"
 
 NUMERIC_COLS: list[str] = [
     "Tenure",
