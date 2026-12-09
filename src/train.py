@@ -13,16 +13,19 @@ from sklearn.metrics import (
 ) 
 from sklearn.pipeline import Pipeline
 
-from src.config import RAW_DATA, FEATURE_COLS, ARTIFACTS_DIR
+from src.config import RAW_DATA, FEATURE_COLS, ARTIFACTS_DIR, COST_FALSE_NEGATIVE, COST_FALSE_POSITIVE
 from src.preprocessing import split_data, build_preprocessor, feature_engineering
 from src.model import build_model
 
 
 def find_best_threshold(y_true: pd.Series, probs: np.ndarray) -> float:
-    prec, rec, threshold = precision_recall_curve(y_true, probs)
-    f1_scores = 2 * prec[:-1] * rec[:-1] / (prec[:-1] + rec[:-1] + 1e-12)
-    best_idx = int(np.argmax(f1_scores))
-    return float(threshold[best_idx])
+    y = np.asarray(y_true).astype(bool)
+    candidates = np.unique(probs)
+    preds = probs[None, :] >= candidates[:, None]
+    fn = (~preds & y).sum(axis=1)
+    fp = (preds & ~y).sum(axis=1)
+    cost = fn * COST_FALSE_NEGATIVE + fp * COST_FALSE_POSITIVE
+    return float(candidates[int(np.argmin(cost))])
 
 
 def evaluate_predictions(y_true: pd.Series, probs: np.ndarray, threshold: float) -> dict:
