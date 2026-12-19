@@ -5,23 +5,12 @@ import pytest
 from fastapi.testclient import TestClient
 from sklearn.pipeline import Pipeline
  
-from api import main as api_main
-from src.config import TARGET
+from serving import main as api_main
+from src.config import TARGET, VALID_PAYLOAD
 from src.model import build_model
 from src.preprocessing import build_preprocessor
  
-VALID_PAYLOAD = {
-    "Tenure": 15.0,
-    "WarehouseToHome": 29.0,
-    "NumberOfDeviceRegistered": 4,
-    "SatisfactionScore": 3,
-    "NumberOfAddress": 3,
-    "DaySinceLastOrder": 4.0,
-    "CashbackAmount": 163.34,
-    "PreferedOrderCat": "Laptop & Accessory",
-    "MaritalStatus": "Single",
-    "Complain": 0,
-}
+
  
  
 @pytest.fixture(scope="module")
