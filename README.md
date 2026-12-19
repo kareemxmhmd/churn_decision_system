@@ -5,7 +5,7 @@ An end-to-end churn prediction system for an e-commerce retention team. It predi
 ## Demo
 
 - **Live Streamlit app:** https://churndecisionsystem-s98.streamlit.app (it may take about 30 seconds to wake up)
-- **REST API:** FastAPI service (`api/main.py`) exposing `GET /health` and `POST /predict`, with interactive OpenAPI docs at `/docs` when running locally.
+- **REST API:** FastAPI service (`serving/main.py`) exposing `GET /health` and `POST /predict`, with interactive OpenAPI docs at `/docs` when running locally.
 
 The Streamlit app (`app/main.py`) accepts customer attributes, runs inference with the trained pipeline (`artifacts/model.joblib`), and returns the churn probability together with a binary retention decision based on the cost-optimal threshold.
 
@@ -17,9 +17,9 @@ python -m src.train
 streamlit run app/main.py
 ```
 
-## Data You Used
+## Data
 
-The model is trained on the Kaggle Ecommerce Customer Churn dataset (TODO: add link), stored at `data/raw/customer_churn.csv` and excluded from Git via `.gitignore`.
+The model is trained on the Kaggle E-Commerce Customer Churn dataset, stored locally at `data/raw/customer_churn.csv` (excluded from Git via `.gitignore`).
 
 | Property | Raw Dataset | After Cleaning |
 | --- | --- | --- |
@@ -47,9 +47,9 @@ Missing values appear only in three numeric columns: `Tenure` (194), `WarehouseT
 
 1. **Data cleaning and splitting (`src/preprocessing.py`):** Normalized `"Mobile"` to `"Mobile Phone"`, dropped exact duplicates, and applied a deterministic 70% / 15% / 15% stratified split (`random_state=42`) into train (2,288), validation (490), and test (491) sets. The test set is used only for final evaluation.
 2. **Preprocessing pipeline:** A `ColumnTransformer` inside a scikit-learn `Pipeline` with median imputation, missingness indicators, and `StandardScaler` for numeric features; constant `"missing"` imputation and `OneHotEncoder(handle_unknown="ignore")` for categoricals; and most-frequent imputation for `Complain`.
-3. **Model training (`src/model.py`, `notebooks/churn_baseline.ipynb`):** An `XGBClassifier` (`eval_metric="logloss"`). Hyperparameters were explored in the baseline notebook with a 100-iteration, 5-fold stratified `RandomizedSearchCV` on the training data (TODO: confirm it never used validation or test rows) optimizing log-loss (best CV log-loss 0.2270 ± 0.0216), then transferred to `src/model.py` (`n_estimators=938`, `learning_rate=0.0054`, `max_depth=5`, `subsample=0.64`, `colsample_bytree=0.80`).
+3. **Model training (`src/model.py`, `notebooks/churn_baseline.ipynb`):** An `XGBClassifier` (`eval_metric="logloss"`). Hyperparameters were explored in the baseline notebook with a 100-iteration, 5-fold stratified `RandomizedSearchCV` on the training split optimizing log-loss (best CV log-loss `0.2270 ± 0.0216`), then transferred to `src/model.py` (`n_estimators=938`, `learning_rate=0.0054`, `max_depth=5`, `subsample=0.64`, `colsample_bytree=0.80`).
 4. **Cost-optimal thresholding (`src/train.py`):** Instead of a fixed 0.50 cutoff, `find_best_threshold` sweeps candidate probabilities on the **validation** split to minimize total expected business cost under a 10:1 asymmetric cost matrix: `COST_FALSE_NEGATIVE = 500` USD (a missed churner, i.e. lost customer value) and `COST_FALSE_POSITIVE = 50` USD (an unnecessary retention offer). The selected threshold is **0.1889**.
-5. **Serving (`api/main.py`, `app/main.py`):** The serialized pipeline and threshold are wrapped in a FastAPI service with Pydantic schema validation and a Streamlit web interface.
+5. **Serving (`serving/main.py`, `app/main.py`):** The serialized pipeline and threshold are wrapped in a FastAPI service with Pydantic schema validation and a Streamlit web interface.
 
 ## Results
 
@@ -72,13 +72,25 @@ Evaluated on the saved model artifact (`artifacts/model.joblib`) at the validati
 
 At the cost-optimal threshold the test-set cost is **$9,100**: **77%** below doing nothing, **56%** below contacting everyone, and **43%** below the default 0.50 cutoff, while catching 82.5% of churners at 61% precision.
 
-## A Limitation
+### Learning Curve
+
+Generated during training (`python -m src.train`) using train vs. validation log-loss across boosting rounds:
+
+![Learning Curve](artifacts/learning_curve.png)
+
+## Engineering Decisions
+
+- **Cost-sensitive thresholding over 0.50:** Optimized directly for a 10:1 business cost ratio (`$500` missed churner vs. `$50` false alarm), reducing test-set cost by 43% vs. the default cutoff.
+- **Leakage-free preprocessing:** Normalized categories and dropped exact duplicates before stratified splitting; all imputation, scaling, and encoding live inside a single scikit-learn `Pipeline`.
+- **Production serving & CI:** FastAPI loads the serialized pipeline once at startup via `lifespan`, validates requests with Pydantic, ships in a slim `python:3.11-slim` Docker image, and runs `pytest -v` in GitHub Actions CI.
+
+## Limitations
 
 - **Small evaluation sets:** The validation and test sets each contain only 80 churners, so recall has a wide confidence interval (roughly ±8 points). Recall fell from 92.5% (validation) to 82.5% (test), which is within that noise but shows the threshold is sensitive to the sample it was tuned on.
 - **Uncalibrated probabilities and assumed costs:** `XGBClassifier` probabilities are not calibrated, and the 500 / 50 USD costs are assumptions applied uniformly to every customer. The model does not use customer-specific lifetime value or treatment uplift (whether an offer actually prevents churn).
 - **Overfitting and static data:** The gap between train and test ROC-AUC (0.9871 vs 0.9423) shows some overfitting. The dataset has no timestamps or customer IDs, so temporal drift and entity-level leakage cannot be ruled out.
 
-## What I Will Improve
+## Next Improvements
 
 - **Probability calibration:** Apply isotonic or sigmoid calibration (`CalibratedClassifierCV`). For a 10:1 cost ratio the theoretical threshold is about 0.091, roughly half of the 0.1889 selected here, which suggests the raw probabilities are miscalibrated.
 - **More stable threshold selection:** Choose the threshold from out-of-fold predictions over the full training set instead of a single 80-churner validation split.
@@ -89,17 +101,20 @@ At the cost-optimal threshold the test-set cost is **$9,100**: **77%** below doi
 
 ## How to Run
 
-**Requirements:** Python TODO (e.g. 3.11).
+**Requirements:** Python 3.11.
 
 ```text
 .
-├── api/            FastAPI service
-├── app/            Streamlit app
-├── artifacts/      model.joblib, metrics.json (generated by training)
-├── data/raw/       customer_churn.csv (not tracked in Git)
-├── notebooks/      churn_baseline.ipynb
-├── src/            preprocessing, model, training, config
-├── test/           pytest suite
+├── .github/workflows/ci.yml  GitHub Actions CI (pytest -v)
+├── serving/                  FastAPI service
+├── app/                      Streamlit app
+├── artifacts/                model.joblib, metrics.json, learning_curve.png
+├── data/raw/                 customer_churn.csv (not tracked in Git)
+├── notebooks/                churn_baseline.ipynb
+├── src/                      preprocessing, model, training, config
+├── test/                     pytest suite
+├── Dockerfile                FastAPI container image
+├── .dockerignore
 └── requirements.txt
 ```
 
@@ -107,19 +122,24 @@ At the cost-optimal threshold the test-set cost is **$9,100**: **77%** below doi
    ```bash
    pip install -r requirements.txt
    ```
-2. **Train the model and generate artifacts** (`artifacts/model.joblib` and `artifacts/metrics.json`):
+2. **Train the model and generate artifacts** (`artifacts/model.joblib`, `artifacts/metrics.json`, `artifacts/learning_curve.png`):
    ```bash
    python -m src.train
    ```
 3. **Run the FastAPI backend:**
    ```bash
-   uvicorn api.main:app --reload
+   uvicorn serving.main:app --reload
    ```
-4. **Run the Streamlit frontend:**
+4. **Run with Docker:**
+   ```bash
+   docker build -t churn-api .
+   docker run -p 8000:8000 churn-api
+   ```
+5. **Run the Streamlit frontend:**
    ```bash
    streamlit run app/main.py
    ```
-5. **Run the test suite:**
+6. **Run the test suite:**
    ```bash
-   pytest
+   pytest -v
    ```
