@@ -1,1 +1,55 @@
- 
+{
+  "model": "XGBClassifier",
+  "best_threshold": 0.1562,
+  "feature_cols": [
+    "Tenure",
+    "WarehouseToHome",
+    "NumberOfDeviceRegistered",
+    "SatisfactionScore",
+    "NumberOfAddress",
+    "DaySinceLastOrder",
+    "CashbackAmount",
+    "PreferedOrderCat",
+    "MaritalStatus",
+    "Complain"
+  ],
+  "train": {
+    "pr_auc": 0.9472,
+    "roc_auc": 0.9876,
+    "precision": 0.646,
+    "recall": 0.9786,
+    "f1": 0.7783,
+    "confusion_matrix": {
+      "tn": 1715,
+      "fp": 200,
+      "fn": 8,
+      "tp": 365
+    }
+  },
+  "val": {
+    "pr_auc": 0.8177,
+    "roc_auc": 0.9545,
+    "precision": 0.5725,
+    "recall": 0.9375,
+    "f1": 0.7109,
+    "confusion_matrix": {
+      "tn": 354,
+      "fp": 56,
+      "fn": 5,
+      "tp": 75
+    }
+  },
+  "test": {
+    "pr_auc": 0.8402,
+    "roc_auc": 0.942,
+    "precision": 0.5785,
+    "recall": 0.875,
+    "f1": 0.6965,
+    "confusion_matrix": {
+      "tn": 360,
+      "fp": 51,
+      "fn": 10,
+      "tp": 70
+    }
+  }
+}
