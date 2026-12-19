@@ -1,5 +1,8 @@
 import json
 import joblib
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from sklearn.metrics import (
@@ -40,18 +43,48 @@ def evaluate_predictions(y_true: pd.Series, probs: np.ndarray, threshold: float)
     }
 
 
+def plot_learning_curve(model, output_path) -> None:
+    results = model.evals_result()
+    train_loss = results["validation_0"]["logloss"]
+    val_loss = results["validation_1"]["logloss"]
+    epochs = range(1, len(train_loss) + 1)
+
+    fig, ax = plt.subplots(figsize=(8, 5))
+    ax.plot(epochs, train_loss, label="Train log-loss")
+    ax.plot(epochs, val_loss, label="Validation log-loss")
+    ax.set_xlabel("Boosting Round")
+    ax.set_ylabel("Log-loss")
+    ax.set_title("Learning Curve (XGBClassifier)")
+    ax.legend()
+    ax.grid(True, alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(output_path, dpi=150)
+    plt.close(fig)
+
+
 def train() -> dict:
     df = pd.read_csv(RAW_DATA)
     df = feature_engineering(df)
     X_train, y_train, X_val, y_val, X_test, y_test = split_data(df)
 
+    preprocessor = build_preprocessor()
+    X_train_t = preprocessor.fit_transform(X_train)
+    X_val_t = preprocessor.transform(X_val)
+
+    model = build_model()
+    model.fit(
+        X_train_t,
+        y_train,
+        eval_set=[(X_train_t, y_train), (X_val_t, y_val)],
+        verbose=False,
+    )
+
     pipeline = Pipeline(
         steps=[
-            ("preprocessor", build_preprocessor()),
-            ("model", build_model()),
+            ("preprocessor", preprocessor),
+            ("model", model),
         ]
     )
-    pipeline.fit(X_train, y_train)
 
     train_probs = pipeline.predict_proba(X_train)[:, 1]
     val_probs = pipeline.predict_proba(X_val)[:, 1]
@@ -71,6 +104,7 @@ def train() -> dict:
     ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
     joblib.dump({"pipeline": pipeline, "threshold": best_threshold}, ARTIFACTS_DIR / "model.joblib")
     (ARTIFACTS_DIR / "metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
+    plot_learning_curve(model, ARTIFACTS_DIR / "learning_curve.png")
      
     print(f"Best threshold: {best_threshold:.4f}")
     for split in ("train", "val", "test"):
