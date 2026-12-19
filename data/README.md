@@ -4,7 +4,7 @@
 Customer data from a leading online e-commerce company.
 
 ## Source
-Downloaded from [Kaggle: Ecommerce Customer Churn](lihttps://www.kaggle.com/datasets/ankitverma2010/ecommerce-customer-churn-analysis-and-predictionnk).
+Downloaded from [Kaggle: Ecommerce Customer Churn](https://www.kaggle.com/datasets/ankitverma2010/ecommerce-customer-churn-analysis-and-prediction).
 
 ## Summary
 - Rows: 3,941 | Columns: 11
